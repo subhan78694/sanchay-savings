@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://github.com/subhan78694/sanchay-savings/releases/latest">
-    <img src="https://img.shields.io/badge/Download-Sanchay_APK_v1.0.0-145938?style=for-the-badge&logo=android&logoColor=white" alt="Download APK" />
+    <img src="https://img.shields.io/badge/Download-Sanchay_APK_v1.0.1-145938?style=for-the-badge&logo=android&logoColor=white" alt="Download APK" />
   </a>
 </p>
 

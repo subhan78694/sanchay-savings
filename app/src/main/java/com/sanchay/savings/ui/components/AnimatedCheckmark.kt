@@ -20,7 +20,8 @@ import com.sanchay.savings.ui.theme.MotionTokens
 
 /**
  * Animated SVG-style checkmark that strokes from 0f to 1f using PathMeasure
- * over 260ms with FastOutSlowInEasing.
+ * over 260ms with FastOutSlowInEasing. Fast-paths static checked state so
+ * recycled scrolling rows incur zero PathMeasure allocations.
  */
 @Composable
 fun AnimatedCheckmark(
@@ -43,11 +44,21 @@ fun AnimatedCheckmark(
         if (progress <= 0.01f) return@Canvas
         val w = size.width
         val h = size.height
+        val stroke = Stroke(
+            width = strokeWidth.toPx(),
+            cap = StrokeCap.Round,
+            join = StrokeJoin.Round
+        )
 
         fullPath.reset()
         fullPath.moveTo(w * 0.20f, h * 0.54f)
         fullPath.lineTo(w * 0.42f, h * 0.76f)
         fullPath.lineTo(w * 0.82f, h * 0.28f)
+
+        if (progress >= 0.99f) {
+            drawPath(path = fullPath, color = color, style = stroke)
+            return@Canvas
+        }
 
         pathMeasure.setPath(fullPath, forceClosed = false)
         segmentPath.reset()
@@ -57,15 +68,6 @@ fun AnimatedCheckmark(
             destination = segmentPath,
             startWithMoveTo = true
         )
-
-        drawPath(
-            path = segmentPath,
-            color = color,
-            style = Stroke(
-                width = strokeWidth.toPx(),
-                cap = StrokeCap.Round,
-                join = StrokeJoin.Round
-            )
-        )
+        drawPath(path = segmentPath, color = color, style = stroke)
     }
 }

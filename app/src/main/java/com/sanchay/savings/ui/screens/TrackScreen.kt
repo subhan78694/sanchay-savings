@@ -104,6 +104,8 @@ import com.sanchay.savings.ui.components.SkeuoBrassPlaque
 import com.sanchay.savings.ui.components.SkeuoLeatherCard
 import com.sanchay.savings.ui.components.SkeuoPushButton
 import com.sanchay.savings.ui.components.skeuoDeskBackground
+import com.sanchay.savings.ui.components.skeuoFastInset
+import com.sanchay.savings.ui.components.skeuoFastKeycap
 import com.sanchay.savings.ui.components.skeuoInsetWell
 import com.sanchay.savings.ui.components.skeuoRaisedCard
 import com.sanchay.savings.ui.theme.LocalReducedMotion
@@ -248,6 +250,18 @@ fun TrackScreen(
                     .sorted()
             } else {
                 emptyList()
+            }
+        }
+
+        // Pre-format date labels once per plan so zero LocalDate/DateTimeFormatter runs during scroll!
+        val shortDateMap = remember(activePlan.plan.id, activePlan.entries.size) {
+            activePlan.entries.associate { e ->
+                e.scheduledEpochDay to SavingsFormulas.formatShortDate(LocalDate.ofEpochDay(e.scheduledEpochDay))
+            }
+        }
+        val fullDateMap = remember(activePlan.plan.id, activePlan.entries.size) {
+            activePlan.entries.associate { e ->
+                e.scheduledEpochDay to SavingsFormulas.formatFullDate(LocalDate.ofEpochDay(e.scheduledEpochDay))
             }
         }
 
@@ -446,6 +460,7 @@ fun TrackScreen(
                                     formulaType == FormulaType.WEEKLY_52 -> WeeklyGridCard(
                                         entry = entry,
                                         isDue = isDue,
+                                        dateHint = shortDateMap[entry.scheduledEpochDay].orEmpty(),
                                         onTap = { onEntryTap(entry) },
                                         onLongPress = { onEntryQuickToggle(entry) },
                                         modifier = Modifier.weight(1f)
@@ -454,6 +469,7 @@ fun TrackScreen(
                                         entry = entry,
                                         isDue = isDue,
                                         totalPeriods = activePlan.plan.totalPeriods,
+                                        dateHint = shortDateMap[entry.scheduledEpochDay].orEmpty(),
                                         onTap = { onEntryTap(entry) },
                                         onLongPress = { onEntryQuickToggle(entry) },
                                         modifier = Modifier.weight(1f)
@@ -479,6 +495,7 @@ fun TrackScreen(
                         SwipeableDepositRow(
                             formulaType = formulaType,
                             entry = entry,
+                            dateLabel = fullDateMap[entry.scheduledEpochDay].orEmpty(),
                             isDue = activePlan.stats.duePeriod?.periodNumber == entry.periodNumber,
                             onTap = { onEntryTap(entry) },
                             onSwipeSetPaid = { markPaid -> onSwipeToggle(entry, markPaid) }
@@ -899,8 +916,9 @@ private fun MonthFilterPill(
 }
 
 /**
- * Physical stamped keycap tile: raised ceramic/slate cap when pending,
- * pressed-in emerald enamel seal with checkmark when paid, brass rim when due!
+ * 120Hz-optimized physical stamped keycap tile: zero RenderNode shadows!
+ * Uses cached bevel lip + glossy face when pending, stamped emerald seal when paid,
+ * and brushed brass rim when due.
  */
 @Composable
 private fun DailyGridTile(
@@ -912,153 +930,83 @@ private fun DailyGridTile(
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
-    val reducedMotion = LocalReducedMotion.current
     val ext = SanchayTheme.colors
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-
-    LaunchedEffect(pressed) {
-        if (pressed) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-    }
-
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) MotionTokens.TILE_PRESS_SCALE else 1f,
-        animationSpec = if (reducedMotion) tween(0) else MotionTokens.InteractiveSpringFloat,
-        label = "tileScale"
-    )
-    val pressDepressY by animateDpAsState(
-        targetValue = if (pressed) 2.dp else 0.dp,
-        animationSpec = if (reducedMotion) tween(0) else MotionTokens.InteractiveSpringDp,
-        label = "tileDepress"
-    )
-
     val amountLabel = remember(entry.amount, dense) {
         if (dense && entry.amount >= 1000L) CurrencyFormatter.formatCompactInr(entry.amount)
         else if (!dense && entry.amount >= 10_000L) CurrencyFormatter.formatCompactInr(entry.amount)
         else CurrencyFormatter.formatInr(entry.amount)
     }
 
-    val tileShape = RoundedCornerShape(12.dp)
-    val lipHeight = if (entry.isPaid) 1.dp else 3.dp
+    val surfaceMod = if (entry.isPaid) {
+        Modifier.skeuoFastInset(ext = ext, cornerRadius = 12.dp, backgroundColor = ext.sealTop)
+    } else {
+        Modifier.skeuoFastKeycap(
+            ext = ext,
+            cornerRadius = 12.dp,
+            lipColor = if (isDue) ext.brassBottom else ext.keycapLip,
+            accentBorder = if (isDue) ext.brassMid else null,
+            accentBorderWidth = 1.6.dp
+        )
+    }
 
     Box(
         modifier = modifier
             .height(if (dense) 54.dp else 64.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .padding(bottom = lipHeight)
+            .then(surfaceMod)
+            .clip(RoundedCornerShape(12.dp))
+            .combinedClickable(
+                onClick = onTap,
+                onLongClick = {
+                    haptic.performHapticFeedback(
+                        if (!entry.isPaid) HapticFeedbackType.Confirm else HapticFeedbackType.LongPress
+                    )
+                    onLongPress()
+                }
+            )
+            .padding(horizontal = if (dense) 4.dp else 6.dp, vertical = 5.dp)
     ) {
-        // Molded bottom lip (visible on unpaid raised keycaps)
-        if (!entry.isPaid) {
+        if (entry.isPaid) {
+            AnimatedCheckmark(
+                checked = true,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .size(if (dense) 13.dp else 16.dp)
+                    .align(Alignment.TopEnd),
+                strokeWidth = if (dense) 1.8.dp else 2.2.dp
+            )
+        } else if (isDue) {
             Box(
                 modifier = Modifier
-                    .matchParentSize()
-                    .offset(y = lipHeight)
-                    .shadow(
-                        elevation = if (pressed) 1.dp else 3.dp,
-                        shape = tileShape,
-                        ambientColor = ext.dropShadowAmbient,
-                        spotColor = ext.dropShadowSpot
-                    )
-                    .clip(tileShape)
-                    .background(if (isDue) ext.brassBottom else ext.keycapLip)
+                    .size(7.dp)
+                    .align(Alignment.TopEnd)
+                    .clip(CircleShape)
+                    .background(ext.brassMid)
             )
         }
 
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .offset { IntOffset(0, pressDepressY.roundToPx()) }
-                .then(
-                    if (entry.isPaid) {
-                        Modifier.skeuoInsetWell(
-                            cornerRadius = 12.dp,
-                            backgroundColor = ext.sealTop
-                        )
-                    } else {
-                        Modifier
-                            .clip(tileShape)
-                            .background(
-                                Brush.verticalGradient(
-                                    colors = listOf(ext.keycapTop, ext.keycapBottom)
-                                )
-                            )
-                            .drawWithContent {
-                                drawContent()
-                                drawRoundRect(
-                                    color = if (isDue) ext.brassMid else ext.bevelShade,
-                                    cornerRadius = CornerRadius(12.dp.toPx(), 12.dp.toPx()),
-                                    style = Stroke(width = if (isDue) 1.8.dp.toPx() else 1.2f)
-                                )
-                                drawLine(
-                                    color = ext.bevelHighlight,
-                                    start = Offset(10f, 1.2f),
-                                    end = Offset(size.width - 10f, 1.2f),
-                                    strokeWidth = 1.8f
-                                )
-                            }
-                    }
-                )
-                .combinedClickable(
-                    interactionSource = interactionSource,
-                    indication = null,
-                    onClick = onTap,
-                    onLongClick = {
-                        haptic.performHapticFeedback(
-                            if (!entry.isPaid) HapticFeedbackType.Confirm else HapticFeedbackType.LongPress
-                        )
-                        onLongPress()
-                    }
-                )
-                .padding(horizontal = if (dense) 4.dp else 6.dp, vertical = 5.dp)
+        Column(
+            modifier = Modifier.align(Alignment.CenterStart),
+            verticalArrangement = Arrangement.spacedBy(1.dp)
         ) {
-            if (entry.isPaid) {
-                AnimatedCheckmark(
-                    checked = true,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .size(if (dense) 13.dp else 16.dp)
-                        .align(Alignment.TopEnd),
-                    strokeWidth = if (dense) 1.8.dp else 2.2.dp
-                )
-            } else if (isDue) {
-                Box(
-                    modifier = Modifier
-                        .size(7.dp)
-                        .align(Alignment.TopEnd)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.linearGradient(listOf(ext.brassTop, ext.brassBottom))
-                        )
-                )
-            }
-
-            Column(
-                modifier = Modifier.align(Alignment.CenterStart),
-                verticalArrangement = Arrangement.spacedBy(1.dp)
-            ) {
-                Text(
-                    text = "${entry.periodNumber}",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = if (dense) 9.sp else 11.sp
-                    ).tabular(),
-                    color = if (entry.isPaid) ext.paidTileContent.copy(alpha = 0.8f)
-                    else ext.secondaryText,
-                    maxLines = 1
-                )
-                Text(
-                    text = amountLabel,
-                    style = (if (dense) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium).copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = if (dense) 10.sp else 12.sp
-                    ).tabular(),
-                    color = if (entry.isPaid) ext.paidTileContent
-                    else MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1
-                )
-            }
+            Text(
+                text = "${entry.periodNumber}",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = if (dense) 9.sp else 11.sp
+                ).tabular(),
+                color = if (entry.isPaid) ext.paidTileContent.copy(alpha = 0.8f)
+                else ext.secondaryText,
+                maxLines = 1
+            )
+            Text(
+                text = amountLabel,
+                style = (if (dense) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium).copy(
+                    fontWeight = FontWeight.Bold,
+                    fontSize = if (dense) 10.sp else 12.sp
+                ).tabular(),
+                color = if (entry.isPaid) ext.paidTileContent
+                else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1
+            )
         }
     }
 }
@@ -1067,37 +1015,20 @@ private fun DailyGridTile(
 private fun WeeklyGridCard(
     entry: DepositEntryEntity,
     isDue: Boolean,
+    dateHint: String,
     onTap: () -> Unit,
     onLongPress: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
-    val reducedMotion = LocalReducedMotion.current
     val ext = SanchayTheme.colors
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-
-    LaunchedEffect(pressed) {
-        if (pressed) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-    }
-
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) MotionTokens.TILE_PRESS_SCALE else 1f,
-        animationSpec = if (reducedMotion) tween(0) else MotionTokens.InteractiveSpringFloat,
-        label = "weekTileScale"
-    )
-    val dateHint = remember(entry.scheduledEpochDay) {
-        SavingsFormulas.formatShortDate(LocalDate.ofEpochDay(entry.scheduledEpochDay))
-    }
-
     val cardModifier = if (entry.isPaid) {
-        Modifier.skeuoInsetWell(cornerRadius = 14.dp, backgroundColor = ext.sealTop)
+        Modifier.skeuoFastInset(ext = ext, cornerRadius = 14.dp, backgroundColor = ext.sealTop)
     } else {
-        Modifier.skeuoRaisedCard(
+        Modifier.skeuoFastKeycap(
+            ext = ext,
             cornerRadius = 14.dp,
-            elevation = if (pressed) 2.dp else 5.dp,
-            topColor = ext.keycapTop,
-            bottomColor = ext.keycapBottom,
+            lipColor = if (isDue) ext.brassBottom else ext.keycapLip,
             accentBorder = if (isDue) ext.brassMid else null,
             accentBorderWidth = 1.6.dp
         )
@@ -1105,14 +1036,9 @@ private fun WeeklyGridCard(
 
     Column(
         modifier = modifier
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
             .then(cardModifier)
+            .clip(RoundedCornerShape(14.dp))
             .combinedClickable(
-                interactionSource = interactionSource,
-                indication = null,
                 onClick = onTap,
                 onLongClick = {
                     haptic.performHapticFeedback(
@@ -1160,38 +1086,25 @@ private fun MonthlyMilestoneCard(
     entry: DepositEntryEntity,
     isDue: Boolean,
     totalPeriods: Int,
+    dateHint: String,
     onTap: () -> Unit,
     onLongPress: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
-    val reducedMotion = LocalReducedMotion.current
     val ext = SanchayTheme.colors
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-
-    LaunchedEffect(pressed) {
-        if (pressed) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-    }
-
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) MotionTokens.TILE_PRESS_SCALE else 1f,
-        animationSpec = if (reducedMotion) tween(0) else MotionTokens.InteractiveSpringFloat,
-        label = "monthTileScale"
-    )
     val scheduled = remember(entry.scheduledEpochDay) {
         LocalDate.ofEpochDay(entry.scheduledEpochDay)
     }
     val milestonePct = ((entry.periodNumber.toFloat() / totalPeriods.coerceAtLeast(1)) * 100f).toInt()
 
     val cardModifier = if (entry.isPaid) {
-        Modifier.skeuoInsetWell(cornerRadius = 18.dp, backgroundColor = ext.sealTop)
+        Modifier.skeuoFastInset(ext = ext, cornerRadius = 18.dp, backgroundColor = ext.sealTop)
     } else {
-        Modifier.skeuoRaisedCard(
+        Modifier.skeuoFastKeycap(
+            ext = ext,
             cornerRadius = 18.dp,
-            elevation = if (pressed) 2.dp else 6.dp,
-            topColor = ext.keycapTop,
-            bottomColor = ext.keycapBottom,
+            lipColor = if (isDue) ext.brassBottom else ext.keycapLip,
             accentBorder = if (isDue) ext.brassMid else null,
             accentBorderWidth = 1.8.dp
         )
@@ -1199,14 +1112,9 @@ private fun MonthlyMilestoneCard(
 
     Column(
         modifier = modifier
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
             .then(cardModifier)
+            .clip(RoundedCornerShape(18.dp))
             .combinedClickable(
-                interactionSource = interactionSource,
-                indication = null,
                 onClick = onTap,
                 onLongClick = {
                     haptic.performHapticFeedback(
@@ -1241,7 +1149,7 @@ private fun MonthlyMilestoneCard(
             color = if (entry.isPaid) ext.paidTileContent else MaterialTheme.colorScheme.onSurface
         )
         Text(
-            text = "Milestone: $milestonePct% · Due ${SavingsFormulas.formatShortDate(scheduled)}",
+            text = "Milestone: $milestonePct% · Due $dateHint",
             style = MaterialTheme.typography.labelSmall.tabular(),
             color = if (isDue && !entry.isPaid) ext.warningText else ext.secondaryText
         )
@@ -1253,6 +1161,7 @@ private fun MonthlyMilestoneCard(
 private fun SwipeableDepositRow(
     formulaType: FormulaType,
     entry: DepositEntryEntity,
+    dateLabel: String,
     isDue: Boolean,
     onTap: () -> Unit,
     onSwipeSetPaid: (Boolean) -> Unit
@@ -1281,16 +1190,6 @@ private fun SwipeableDepositRow(
         }
     )
 
-    LaunchedEffect(dismissState.targetValue) {
-        if (dismissState.targetValue != SwipeToDismissBoxValue.Settled) {
-            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-        }
-    }
-
-    val dateLabel = remember(entry.scheduledEpochDay) {
-        SavingsFormulas.formatFullDate(LocalDate.ofEpochDay(entry.scheduledEpochDay))
-    }
-
     SwipeToDismissBox(
         state = dismissState,
         enableDismissFromStartToEnd = !entry.isPaid,
@@ -1302,7 +1201,7 @@ private fun SwipeableDepositRow(
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .skeuoInsetWell(cornerRadius = 16.dp, backgroundColor = bg)
+                    .skeuoFastInset(ext = ext, cornerRadius = 16.dp, backgroundColor = bg)
                     .padding(horizontal = 20.dp),
                 horizontalArrangement = if (isStartToEnd) Arrangement.Start else Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
@@ -1326,17 +1225,18 @@ private fun SwipeableDepositRow(
                     .fillMaxWidth()
                     .then(
                         if (entry.isPaid) {
-                            Modifier.skeuoInsetWell(cornerRadius = 16.dp, backgroundColor = ext.sealTop)
+                            Modifier.skeuoFastInset(ext = ext, cornerRadius = 16.dp, backgroundColor = ext.sealTop)
                         } else {
-                            Modifier.skeuoRaisedCard(
+                            Modifier.skeuoFastKeycap(
+                                ext = ext,
                                 cornerRadius = 16.dp,
-                                elevation = 5.dp,
-                                topColor = ext.keycapTop,
-                                bottomColor = ext.keycapBottom,
-                                accentBorder = if (isDue) ext.brassMid else null
+                                lipColor = if (isDue) ext.brassBottom else ext.keycapLip,
+                                accentBorder = if (isDue) ext.brassMid else null,
+                                accentBorderWidth = 1.6.dp
                             )
                         }
                     )
+                    .clip(RoundedCornerShape(16.dp))
                     .clickable(onClick = onTap)
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1347,20 +1247,16 @@ private fun SwipeableDepositRow(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    // Brass coin / emerald enamel stamp badge
                     Box(
                         modifier = Modifier
                             .size(36.dp)
                             .then(
                                 if (entry.isPaid) {
                                     Modifier
-                                        .shadow(2.dp, CircleShape)
                                         .clip(CircleShape)
-                                        .background(
-                                            Brush.verticalGradient(listOf(ext.primaryBtnTop, ext.primaryBtnBottom))
-                                        )
+                                        .background(ext.primaryBtnBottom)
                                 } else {
-                                    Modifier.skeuoInsetWell(cornerRadius = 999.dp)
+                                    Modifier.skeuoFastInset(ext = ext, cornerRadius = 999.dp, backgroundColor = ext.insetBg)
                                 }
                             ),
                         contentAlignment = Alignment.Center
