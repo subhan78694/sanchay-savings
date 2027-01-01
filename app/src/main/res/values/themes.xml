@@ -1,0 +1,5 @@
+<resources>
+    <style name="Theme.Sanchay" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#E7E2D8</item>
+    </style>
+</resources>

@@ -1,0 +1,21 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Mint coin circle -->
+    <path
+        android:fillColor="#D1F2E1"
+        android:pathData="M54,28C39.64,28 28,39.64 28,54C28,68.36 39.64,80 54,80C68.36,80 80,68.36 80,54C80,39.64 68.36,28 54,28Z" />
+    <!-- Emerald Rupee stroke symbol -->
+    <path
+        android:strokeColor="#0F5132"
+        android:strokeWidth="4.6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M43,41H65M43,49H65M49,41C55,41 59,45 59,50.5C59,56 54.5,59.5 47.5,59.5L44,59.5L59.5,70" />
+    <!-- Subtle spark leaf dot -->
+    <path
+        android:fillColor="#34D399"
+        android:pathData="M73,30C77,30 79,32 79,36C75,36 73,34 73,30Z" />
+</vector>

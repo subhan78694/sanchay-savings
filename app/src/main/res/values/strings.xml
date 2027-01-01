@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Sanchay</string>
+    <string name="widget_name">Savings Challenge</string>
+    <string name="widget_description">Track today\'s deposit, challenge progress, and mark paid in one tap.</string>
+    <string name="notification_channel_name">Savings Reminders</string>
+    <string name="notification_channel_description">Daily, weekly, and monthly reminders for your active savings challenge.</string>
+</resources>
