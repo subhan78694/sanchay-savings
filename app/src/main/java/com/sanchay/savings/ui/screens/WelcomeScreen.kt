@@ -5,9 +5,12 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import com.sanchay.savings.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -148,41 +151,16 @@ fun WelcomeScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Box(
-                    contentAlignment = Alignment.Center,
+                Image(
+                    painter = painterResource(id = R.drawable.sanchay_logo_coin),
+                    contentDescription = "Sanchay Logo",
+                    contentScale = ContentScale.Crop,
                     modifier = Modifier
-                        .size(72.dp)
-                        .shadow(10.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black)
+                        .size(84.dp)
+                        .shadow(12.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black)
                         .clip(CircleShape)
-                        .background(Brush.linearGradient(listOf(ext.brassTop, ext.brassMid, ext.brassBottom)))
-                        .border(2.dp, Color.White.copy(alpha = 0.55f), CircleShape)
-                ) {
-                    Canvas(modifier = Modifier.size(44.dp)) {
-                        val w = size.width
-                        val h = size.height
-                        drawCircle(
-                            color = Color(0xFF5D3D08).copy(alpha = 0.35f),
-                            radius = w * 0.68f,
-                            center = Offset(w / 2f, h / 2f),
-                            style = Stroke(width = 2.5f)
-                        )
-                        val path = Path().apply {
-                            moveTo(w * 0.24f, h * 0.22f)
-                            lineTo(w * 0.78f, h * 0.22f)
-                            moveTo(w * 0.24f, h * 0.40f)
-                            lineTo(w * 0.78f, h * 0.40f)
-                            moveTo(w * 0.38f, h * 0.22f)
-                            cubicTo(w * 0.66f, h * 0.22f, w * 0.68f, h * 0.58f, w * 0.34f, h * 0.58f)
-                            lineTo(w * 0.27f, h * 0.58f)
-                            lineTo(w * 0.66f, h * 0.85f)
-                        }
-                        drawPath(
-                            path = path,
-                            color = Color(0xFF281B04),
-                            style = Stroke(width = 5.6f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-                        )
-                    }
-                }
+                        .border(2.dp, ext.brassTop.copy(alpha = 0.75f), CircleShape)
+                )
 
                 SkeuoBrassPlaque {
                     Text(

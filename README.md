@@ -1,6 +1,22 @@
-# Sanchay — Savings Challenge Tracker
+<p align="center">
+  <img src="assets/sanchay_logo.png" alt="Sanchay Logo" width="128" height="128" style="border-radius: 28px;" />
+</p>
 
-A native Android Savings Challenge Tracker built with **Kotlin**, **Jetpack Compose**, **Material 3**, **Room**, **DataStore**, **Jetpack Glance**, **WorkManager**, and **Supabase** cloud sync — styled with a tactile skeuomorphic **leather, brushed brass, and ceramic keycap** design system and deterministic Indian Rupee (`en-IN`, e.g., `₹1,33,590`) formatting.
+<h1 align="center">Sanchay — Savings Challenge Tracker</h1>
+
+<p align="center">
+  A tactile, skeuomorphic Android Savings Challenge Tracker built with <strong>Kotlin</strong>, <strong>Jetpack Compose</strong>, <strong>Material 3</strong>, <strong>Room</strong>, <strong>DataStore</strong>, <strong>Jetpack Glance</strong>, and <strong>Supabase</strong> cloud sync — featuring deterministic Indian Rupee (<code>en-IN</code>, e.g., <code>₹1,33,590</code>) formatting.
+</p>
+
+<p align="center">
+  <a href="https://github.com/subhan78694/sanchay-savings/releases/latest">
+    <img src="https://img.shields.io/badge/Download-Sanchay_APK_v1.0.0-145938?style=for-the-badge&logo=android&logoColor=white" alt="Download APK" />
+  </a>
+</p>
+
+<p align="center">
+  <img src="assets/sanchay_banner.png" alt="Sanchay App Banner" width="100%" />
+</p>
 
 ## Features
 
